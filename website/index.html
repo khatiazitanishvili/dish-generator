@@ -1,0 +1,1977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Dish — Point your camera at any menu. AI reads every dish and generates a photo before you order. Available on iOS.">
+<meta property="og:title" content="Dish — See Every Dish Before You Order">
+<meta property="og:description" content="AI menu scanner for iOS. Scan any restaurant menu and see AI-generated photos of every dish in seconds.">
+<meta property="og:image" content="./screenshots/grid.png">
+<title>Dish — AI Menu Scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+
+/* ─────────────────────────────────────────────
+   RESET & ROOT
+───────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+:root {
+  --bg:          #050D14;
+  --bg2:         #07131E;
+  --surface:     rgba(6,18,30,0.72);
+  --surface-hi:  rgba(10,26,42,0.85);
+  --border:      rgba(255,255,255,0.07);
+  --border-hi:   rgba(0,229,255,0.28);
+  --accent:      #00E5FF;
+  --accent-dim:  rgba(0,229,255,0.12);
+  --accent-glow: rgba(0,229,255,0.22);
+  --text:        #FFFFFF;
+  --text-mid:    rgba(255,255,255,0.55);
+  --text-dim:    rgba(255,255,255,0.28);
+  --error:       #FF453A;
+  --green:       #30D158;
+  --radius:      18px;
+  --r-sm:        12px;
+  --nav-h:       68px;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  cursor: none;
+}
+*, *::before, *::after { cursor: none !important; }
+a, button, input, select, textarea, label, [role="button"], [onclick] { cursor: none !important; }
+
+/* ─────────────────────────────────────────────
+   AURORA BACKGROUND
+───────────────────────────────────────────── */
+.aurora {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 90% 60% at -10% 80%, rgba(0,185,205,0.18) 0%, transparent 55%),
+    radial-gradient(ellipse 60% 70% at 80% -5%,  rgba(0,70,210,0.15)  0%, transparent 55%),
+    radial-gradient(ellipse 70% 55% at 105% 95%, rgba(110,25,225,0.1)  0%, transparent 55%),
+    var(--bg);
+}
+
+/* everything above aurora */
+body > *:not(.aurora):not(.cursor-fork):not(.food-floaties) { position: relative; z-index: 1; }
+
+/* ─────────────────────────────────────────────
+   NAV
+───────────────────────────────────────────── */
+nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: var(--nav-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 clamp(20px, 5vw, 80px);
+  background: rgba(5,13,20,0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+}
+
+.nav-logo {
+  font-size: 1.75rem;
+  font-weight: 900;
+  color: var(--text);
+  text-decoration: none;
+  letter-spacing: -0.03em;
+}
+.nav-logo span { color: var(--accent); }
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  list-style: none;
+}
+.nav-links a {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-mid);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.nav-links a:hover { color: var(--text); }
+
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.btn-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 100px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.15s;
+}
+.btn-nav-ghost {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-mid);
+}
+.btn-nav-ghost:hover { border-color: var(--border-hi); color: var(--accent); }
+
+.btn-nav-primary {
+  background: var(--accent);
+  border: none;
+  color: #050D14;
+  box-shadow: 0 0 20px var(--accent-glow);
+}
+.btn-nav-primary:hover { background: #33edff; transform: translateY(-1px); box-shadow: 0 4px 28px var(--accent-glow); }
+
+.hamburger { display: none; flex-direction: column; gap: 5px; cursor: pointer; }
+.hamburger span { width: 22px; height: 2px; background: var(--text-mid); border-radius: 2px; transition: 0.2s; }
+
+@media (max-width: 768px) {
+  .nav-links { display: none; }
+  .btn-nav-ghost { display: none; }
+  .hamburger { display: flex; }
+}
+
+/* ─────────────────────────────────────────────
+   HERO
+───────────────────────────────────────────── */
+.hero {
+  min-height: calc(100svh - var(--nav-h));
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 48px;
+  padding: 80px clamp(20px, 5vw, 80px) 80px;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: 1fr;
+    text-align: center;
+    padding-top: 60px;
+    padding-bottom: 60px;
+  }
+  .hero-visual { order: -1; }
+}
+
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--accent-dim);
+  border: 1px solid rgba(0,229,255,0.22);
+  border-radius: 100px;
+  padding: 6px 16px 6px 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent);
+  letter-spacing: 0.04em;
+  margin-bottom: 28px;
+}
+.hero-badge-dot {
+  width: 20px; height: 20px;
+  background: rgba(0,229,255,0.15);
+  border: 1px solid rgba(0,229,255,0.35);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+}
+.hero-badge-dot::after {
+  content: '';
+  width: 7px; height: 7px;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 0 rgba(0,229,255,0.4); }
+  50% { opacity: 0.7; transform: scale(0.85); box-shadow: 0 0 0 4px rgba(0,229,255,0); }
+}
+
+.hero h1 {
+  font-size: clamp(2.6rem, 5.5vw, 4.8rem);
+  font-weight: 900;
+  line-height: 1.06;
+  letter-spacing: -0.04em;
+  margin-bottom: 22px;
+}
+.hero h1 em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.hero-sub {
+  font-size: clamp(1rem, 1.8vw, 1.15rem);
+  color: var(--text-mid);
+  max-width: 480px;
+  line-height: 1.7;
+  margin-bottom: 40px;
+}
+@media (max-width: 900px) { .hero-sub { margin: 0 auto 40px; } }
+
+.hero-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+@media (max-width: 900px) { .hero-actions { justify-content: center; } }
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 0 28px;
+  background: var(--accent);
+  color: #050D14;
+  font-weight: 700;
+  font-size: 0.95rem;
+  font-family: inherit;
+  border: none;
+  border-radius: 100px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.15s;
+  box-shadow: 0 0 32px var(--accent-glow);
+  letter-spacing: -0.01em;
+}
+.btn-primary:hover { background: #33edff; transform: translateY(-2px); box-shadow: 0 6px 40px var(--accent-glow); }
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 0 24px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.95rem;
+  font-family: inherit;
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.15s;
+  backdrop-filter: blur(8px);
+}
+.btn-secondary:hover { border-color: var(--border-hi); color: var(--accent); }
+
+/* ─────────────────────────────────────────────
+   HERO VISUAL — phone trio
+───────────────────────────────────────────── */
+.hero-visual {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 580px;
+}
+
+.phone-stack {
+  position: relative;
+  width: 260px;
+  height: 540px;
+}
+
+.phone-frame {
+  position: absolute;
+  border-radius: 44px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.1);
+  box-shadow:
+    0 0 0 1px rgba(0,0,0,0.5),
+    0 40px 80px rgba(0,0,0,0.7),
+    0 0 60px rgba(0,229,255,0.06);
+}
+
+.phone-center {
+  width: 240px;
+  height: 500px;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+}
+.phone-left {
+  width: 200px;
+  height: 420px;
+  left: -60px; top: 50%;
+  transform: translateY(-50%) rotate(-8deg);
+  z-index: 5;
+  opacity: 0.7;
+}
+.phone-right {
+  width: 200px;
+  height: 420px;
+  right: -60px; top: 50%;
+  transform: translateY(-50%) rotate(8deg);
+  z-index: 5;
+  opacity: 0.7;
+}
+
+.phone-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  display: block;
+}
+
+/* Glow ring */
+.hero-visual::before {
+  content: '';
+  position: absolute;
+  width: 500px; height: 500px;
+  background: radial-gradient(circle, rgba(0,229,255,0.08) 0%, transparent 65%);
+  pointer-events: none;
+}
+
+/* ── Phone wiggle on hover ── */
+@keyframes phone-wiggle {
+  0%   { transform: translate(-50%, -50%) rotate(0deg) scale(1); }
+  15%  { transform: translate(-50%, -50%) rotate(-4deg) scale(1.04); }
+  30%  { transform: translate(-50%, -50%) rotate(4deg)  scale(1.04); }
+  45%  { transform: translate(-50%, -50%) rotate(-3deg) scale(1.03); }
+  60%  { transform: translate(-50%, -50%) rotate(3deg)  scale(1.02); }
+  75%  { transform: translate(-50%, -50%) rotate(-1deg) scale(1.01); }
+  100% { transform: translate(-50%, -50%) rotate(0deg) scale(1); }
+}
+.phone-center:hover { animation: phone-wiggle 0.6s ease; cursor: pointer; }
+
+/* ── Scan beam on center phone ── */
+.phone-center::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, rgba(0,229,255,0.9), transparent);
+  box-shadow: 0 0 14px rgba(0,229,255,0.8);
+  animation: scan-beam 3s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 20;
+}
+@keyframes scan-beam {
+  0%   { top: 10%;  opacity: 0; }
+  8%   { opacity: 1; }
+  92%  { opacity: 1; }
+  100% { top: 90%; opacity: 0; }
+}
+
+/* ── Floating food emoji particles ── */
+.food-floaties {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+.food-floatie {
+  position: absolute;
+  bottom: -60px;
+  font-size: 1.6rem;
+  opacity: 0;
+  animation: floatie-rise linear infinite;
+  user-select: none;
+}
+@keyframes floatie-rise {
+  0%   { transform: translateY(0) rotate(0deg) scale(0.7);   opacity: 0; }
+  10%  { opacity: 0.55; }
+  85%  { opacity: 0.45; }
+  100% { transform: translateY(-110vh) rotate(360deg) scale(1.1); opacity: 0; }
+}
+
+/* ── Fork cursor trail ── */
+.cursor-fork {
+  position: fixed;
+  pointer-events: none;
+  z-index: 2147483647;
+  font-size: 1.2rem;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  will-change: left, top;
+}
+
+/* ── Logo easter egg burst ── */
+.emoji-burst-piece {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+  font-size: 2rem;
+  animation: burst-fly 1.2s ease-out forwards;
+}
+@keyframes burst-fly {
+  0%   { transform: translate(0, 0) scale(0.5) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1.3) rotate(var(--dr)); opacity: 0; }
+}
+
+/* ── Stat number overshoot bounce ── */
+@keyframes stat-pop {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.35); color: #fff; }
+  65%  { transform: scale(0.9); }
+  80%  { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+.stat-num.pop { animation: stat-pop 0.55s cubic-bezier(.36,.07,.19,.97); }
+
+@media (max-width: 900px) {
+  .hero-visual { height: 420px; }
+  .phone-stack { width: 200px; height: 420px; }
+  .phone-center { width: 190px; height: 400px; }
+  .phone-left { width: 155px; height: 325px; left: -40px; }
+  .phone-right { width: 155px; height: 325px; right: -40px; }
+}
+
+/* ─────────────────────────────────────────────
+   STATS BAR
+───────────────────────────────────────────── */
+.stats-bar {
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: rgba(5,13,20,0.5);
+  padding: 28px clamp(20px,5vw,80px);
+}
+.stats-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: center;
+  gap: clamp(32px, 7vw, 100px);
+  flex-wrap: wrap;
+}
+.stat { text-align: center; }
+.stat-num {
+  font-size: 2rem;
+  font-weight: 900;
+  color: var(--accent);
+  letter-spacing: -0.04em;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+.stat-label {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ─────────────────────────────────────────────
+   SHARED SECTION STRUCTURE
+───────────────────────────────────────────── */
+.section {
+  padding: 100px clamp(20px,5vw,80px);
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.section-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 16px;
+}
+.section-eyebrow::before {
+  content: '';
+  width: 20px; height: 1.5px;
+  background: var(--accent);
+  display: inline-block;
+}
+
+.section-title {
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  margin-bottom: 16px;
+}
+.section-title em { font-style: normal; color: var(--accent); }
+
+.section-sub {
+  font-size: 1.05rem;
+  color: var(--text-mid);
+  max-width: 520px;
+  line-height: 1.7;
+}
+
+/* ─────────────────────────────────────────────
+   FEATURES GRID
+───────────────────────────────────────────── */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-top: 64px;
+}
+@media (max-width: 900px) { .features-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 540px) { .features-grid { grid-template-columns: 1fr; } }
+
+.feature-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 32px 28px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: border-color 0.2s, transform 0.2s;
+}
+.feature-card:hover {
+  border-color: rgba(0,229,255,0.22);
+  transform: translateY(-4px);
+}
+
+.feature-icon {
+  width: 48px; height: 48px;
+  border-radius: 14px;
+  background: var(--accent-dim);
+  border: 1px solid rgba(0,229,255,0.18);
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 20px;
+  font-size: 1.4rem;
+}
+
+.feature-card h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 10px;
+  letter-spacing: -0.02em;
+}
+
+.feature-card p {
+  font-size: 0.9rem;
+  color: var(--text-mid);
+  line-height: 1.65;
+}
+
+/* ─────────────────────────────────────────────
+   SCREENSHOTS SHOWCASE
+───────────────────────────────────────────── */
+.showcase-section {
+  padding: 80px 0 80px;
+  overflow: hidden;
+}
+.showcase-inner {
+  padding: 0 clamp(20px,5vw,80px);
+}
+.screenshots-scroll {
+  padding-left: clamp(20px,5vw,80px);
+  padding-right: clamp(20px,5vw,80px);
+}
+.showcase-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.screenshots-scroll {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 56px;
+  overflow-x: auto;
+  padding-bottom: 16px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  scroll-snap-type: x mandatory;
+}
+.screenshots-scroll::-webkit-scrollbar { display: none; }
+
+.screenshot-item {
+  flex-shrink: 0;
+  scroll-snap-align: center;
+  width: 200px;
+}
+.screenshot-frame {
+  width: 200px;
+  height: 420px;
+  border-radius: 36px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
+}
+.screenshot-frame:hover {
+  transform: translateY(-8px) scale(1.02);
+  border-color: rgba(0,229,255,0.22);
+  box-shadow: 0 32px 80px rgba(0,0,0,0.6), 0 0 40px rgba(0,229,255,0.08);
+}
+.screenshot-frame img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  object-position: top;
+  display: block;
+}
+
+/* ─────────────────────────────────────────────
+   ANIMATED MOCK SCREENS (scan + loading)
+   Original mockup is 390×844 → scaled to 200×420
+   Scale factor: 200/390 = 0.5128
+───────────────────────────────────────────── */
+.mock-animated-frame {
+  position: relative;
+  background: #050D14;
+}
+.mock-screen-wrap {
+  position: absolute;
+  top: 0; left: 0;
+  width: 390px;
+  height: 844px;
+  transform: scale(0.5128);
+  transform-origin: top left;
+  pointer-events: none;
+  font-family: -apple-system, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Shared full-screen mock ── */
+.mock-screen {
+  width: 390px; height: 844px;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Aurora background ── */
+.mock-aurora {
+  background:
+    radial-gradient(ellipse 130% 60% at -10% 90%, rgba(0,175,210,0.32) 0%, transparent 55%),
+    radial-gradient(ellipse 70% 80% at 88% -15%, rgba(0,55,195,0.28) 0%, transparent 55%),
+    radial-gradient(ellipse 80% 55% at 110% 100%, rgba(95,18,205,0.2) 0%, transparent 55%),
+    #050D14;
+}
+
+/* ── Scan screen ── */
+.mock-scan-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 68px 20px 14px;
+  flex-shrink: 0;
+  background: #050D14;
+}
+.mock-scan-back, .mock-scan-flash {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.1);
+  display: flex; align-items: center; justify-content: center;
+  color: rgba(255,255,255,0.75); font-size: 20px;
+}
+.mock-scan-flash { font-size: 15px; }
+.mock-scan-title {
+  font-size: 10px; font-weight: 500;
+  letter-spacing: 0.22em; text-transform: uppercase;
+  color: rgba(255,255,255,0.42);
+}
+.mock-camera-feed {
+  flex: 1; position: relative; overflow: hidden;
+  background:
+    radial-gradient(ellipse 55% 40% at 25% 45%, rgba(0,140,175,0.12) 0%, transparent 55%),
+    radial-gradient(ellipse 40% 50% at 75% 60%, rgba(0,45,175,0.1) 0%, transparent 55%),
+    #07111A;
+}
+.mock-cam-blob {
+  position: absolute; border-radius: 50%;
+  filter: blur(22px); opacity: 0.13;
+}
+.mock-cam-blob-1 { width:170px; height:110px; background:#C8A04A; top:28%; left:18%; }
+.mock-cam-blob-2 { width:110px; height:110px; background:#7A3F28; top:18%; right:22%; }
+.mock-cam-blob-3 { width:90px;  height:75px;  background:#4A7A30; bottom:28%; left:28%; }
+.mock-viewfinder {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -58%);
+  width: 276px; height: 178px;
+}
+.mock-vf-interior {
+  position: absolute; inset: 0;
+  background: rgba(0,229,255,0.018);
+  border: 1px solid rgba(0,229,255,0.07);
+}
+.mock-vf-corner { position: absolute; width: 22px; height: 22px; }
+.mock-vf-tl { top:0; left:0;     border-top:2px solid #00E5FF; border-left:2px solid #00E5FF;   border-radius:4px 0 0 0; box-shadow:-2px -2px 10px rgba(0,229,255,.45); }
+.mock-vf-tr { top:0; right:0;    border-top:2px solid #00E5FF; border-right:2px solid #00E5FF;  border-radius:0 4px 0 0; box-shadow: 2px -2px 10px rgba(0,229,255,.45); }
+.mock-vf-bl { bottom:0; left:0;  border-bottom:2px solid #00E5FF; border-left:2px solid #00E5FF;  border-radius:0 0 0 4px; box-shadow:-2px  2px 10px rgba(0,229,255,.45); }
+.mock-vf-br { bottom:0; right:0; border-bottom:2px solid #00E5FF; border-right:2px solid #00E5FF; border-radius:0 0 4px 0; box-shadow: 2px  2px 10px rgba(0,229,255,.45); }
+.mock-scan-line {
+  position: absolute; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, #00E5FF, transparent);
+  box-shadow: 0 0 8px rgba(0,229,255,0.85);
+  animation: mockScanMove 2.2s ease-in-out infinite;
+}
+@keyframes mockScanMove {
+  0%   { top: 3px;            opacity: 0; }
+  8%   { opacity: 1; }
+  92%  { opacity: 1; }
+  100% { top: calc(100% - 3px); opacity: 0; }
+}
+.mock-scan-hint {
+  position: absolute; bottom: 26%; left: 0; right: 0;
+  text-align: center; font-size: 11px;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: rgba(255,255,255,0.3);
+}
+.mock-scan-bottom {
+  width: 100%; padding: 22px 0 60px;
+  display: flex; align-items: center; justify-content: center; gap: 40px;
+  background: rgba(0,0,0,0.45); flex-shrink: 0;
+}
+.mock-scan-side-btn {
+  width:40px; height:40px; border-radius:50%;
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; color: rgba(255,255,255,0.5);
+}
+.mock-capture-btn {
+  width: 72px; height: 72px; border-radius: 50%;
+  background: rgba(255,255,255,0.07);
+  border: 2.5px solid rgba(255,255,255,0.55);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 0 6px rgba(255,255,255,0.04), 0 0 28px rgba(0,229,255,0.18);
+}
+.mock-capture-inner {
+  width: 54px; height: 54px; border-radius: 50%;
+  background: rgba(255,255,255,0.88);
+  box-shadow: 0 0 14px rgba(0,229,255,0.28);
+}
+
+/* ── Loading screen ── */
+.mock-loading-screen {
+  flex: 1;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 18px;
+}
+.mock-loading-rings {
+  width: 64px; height: 64px; position: relative;
+  display: flex; align-items: center; justify-content: center;
+}
+.mock-ring-outer {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.05); border-top-color: #00E5FF;
+  animation: mockSpin 0.9s linear infinite;
+  box-shadow: 0 0 14px rgba(0,229,255,0.3);
+}
+.mock-ring-inner {
+  position: absolute; inset: 12px; border-radius: 50%;
+  border: 1.5px solid rgba(255,255,255,0.04); border-bottom-color: rgba(0,229,255,0.38);
+  animation: mockSpin 1.4s linear infinite reverse;
+}
+.mock-ring-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: #00E5FF; box-shadow: 0 0 10px rgba(0,229,255,1);
+}
+@keyframes mockSpin { to { transform: rotate(360deg); } }
+.mock-loading-label {
+  font-size: 11px; letter-spacing: 2.5px; text-transform: uppercase;
+  color: rgba(255,255,255,0.45);
+}
+.mock-loading-sub {
+  font-size: 10px; color: rgba(255,255,255,0.2);
+  letter-spacing: 0.8px; margin-top: -10px;
+}
+.screenshot-label {
+  margin-top: 14px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-mid);
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
+/* ─────────────────────────────────────────────
+   HOW IT WORKS
+───────────────────────────────────────────── */
+.how-section {
+  background: rgba(5,13,20,0.5);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.steps-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  margin-top: 64px;
+}
+@media (max-width: 768px) { .steps-row { grid-template-columns: 1fr; gap: 0; } }
+
+.step-item {
+  padding: 40px 32px;
+  position: relative;
+  transition: background 0.2s;
+}
+.step-item:hover { background: rgba(0,229,255,0.03); }
+
+.step-item:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  right: 0; top: 20%; bottom: 20%;
+  width: 1px;
+  background: var(--border);
+}
+@media (max-width: 768px) {
+  .step-item:not(:last-child)::after {
+    right: auto; top: auto;
+    left: 20%; right: 20%;
+    bottom: 0;
+    height: 1px;
+    width: auto;
+  }
+}
+
+.step-number {
+  font-size: 4rem;
+  font-weight: 900;
+  color: rgba(0,229,255,0.1);
+  line-height: 1;
+  margin-bottom: 18px;
+  letter-spacing: -0.04em;
+}
+
+.step-icon-wrap {
+  width: 44px; height: 44px;
+  border-radius: var(--r-sm);
+  background: var(--accent-dim);
+  border: 1px solid rgba(0,229,255,0.2);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.3rem;
+  margin-bottom: 18px;
+}
+
+.step-item h3 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 10px;
+  letter-spacing: -0.02em;
+}
+
+.step-item p {
+  font-size: 0.9rem;
+  color: var(--text-mid);
+  line-height: 1.65;
+}
+
+/* ─────────────────────────────────────────────
+   PRICING
+───────────────────────────────────────────── */
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-top: 64px;
+  align-items: start;
+}
+@media (max-width: 900px) { .pricing-grid { grid-template-columns: 1fr; max-width: 420px; margin-left: auto; margin-right: auto; } }
+
+.pricing-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 36px 28px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  position: relative;
+  transition: border-color 0.2s;
+}
+.pricing-card:hover { border-color: rgba(0,229,255,0.22); }
+
+.pricing-card.popular {
+  border-color: rgba(0,229,255,0.35);
+  background: rgba(0,229,255,0.04);
+  box-shadow: 0 0 60px rgba(0,229,255,0.06);
+}
+
+.pricing-badge {
+  position: absolute;
+  top: -13px; left: 50%;
+  transform: translateX(-50%);
+  background: var(--accent);
+  color: #050D14;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 4px 16px;
+  border-radius: 100px;
+  white-space: nowrap;
+}
+
+.pricing-tier {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-mid);
+  margin-bottom: 8px;
+}
+.pricing-card.popular .pricing-tier { color: var(--accent); }
+
+.pricing-price {
+  font-size: 3rem;
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  color: var(--text);
+  line-height: 1;
+  margin-bottom: 4px;
+}
+.pricing-price sup {
+  font-size: 1.2rem;
+  font-weight: 700;
+  vertical-align: top;
+  margin-top: 8px;
+  margin-right: 2px;
+}
+.pricing-price sub {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text-mid);
+  vertical-align: bottom;
+  margin-bottom: 4px;
+}
+
+.pricing-desc {
+  font-size: 0.875rem;
+  color: var(--text-mid);
+  margin-bottom: 28px;
+  line-height: 1.5;
+}
+
+.pricing-divider {
+  height: 1px;
+  background: var(--border);
+  margin-bottom: 28px;
+}
+
+.pricing-features {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+.pricing-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.9rem;
+  color: var(--text-mid);
+  line-height: 1.4;
+}
+
+.check {
+  flex-shrink: 0;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: rgba(48,209,88,0.12);
+  border: 1px solid rgba(48,209,88,0.3);
+  display: flex; align-items: center; justify-content: center;
+  margin-top: 1px;
+}
+.check svg { width: 10px; height: 10px; }
+
+.pricing-cta {
+  display: block;
+  width: 100%;
+  height: 46px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: center;
+  line-height: 46px;
+  text-decoration: none;
+  transition: all 0.15s;
+  border: none;
+}
+.pricing-cta-ghost {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-mid);
+}
+.pricing-cta-ghost:hover { border-color: var(--border-hi); color: var(--accent); }
+
+.pricing-cta-filled {
+  background: var(--accent);
+  color: #050D14;
+  box-shadow: 0 0 24px rgba(0,229,255,0.25);
+}
+.pricing-cta-filled:hover { background: #33edff; transform: translateY(-1px); box-shadow: 0 4px 32px rgba(0,229,255,0.35); }
+
+/* ─────────────────────────────────────────────
+   TESTIMONIALS
+───────────────────────────────────────────── */
+.testimonials-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-top: 64px;
+}
+@media (max-width: 900px) { .testimonials-grid { grid-template-columns: 1fr; } }
+
+.testimonial-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 28px 24px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.testimonial-stars {
+  display: flex;
+  gap: 3px;
+  margin-bottom: 14px;
+}
+.testimonial-stars svg { width: 14px; height: 14px; fill: var(--accent); }
+
+.testimonial-text {
+  font-size: 0.925rem;
+  color: var(--text);
+  line-height: 1.65;
+  margin-bottom: 20px;
+  font-style: italic;
+}
+
+.testimonial-author {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.testimonial-avatar {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: var(--accent-dim);
+  border: 1px solid rgba(0,229,255,0.2);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+.testimonial-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.testimonial-meta {
+  font-size: 0.775rem;
+  color: var(--text-dim);
+}
+
+/* ─────────────────────────────────────────────
+   FAQ
+───────────────────────────────────────────── */
+.faq-list {
+  max-width: 720px;
+  margin: 56px auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.faq-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.faq-question {
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text);
+  transition: color 0.15s;
+}
+.faq-question:hover { color: var(--accent); }
+
+.faq-chevron {
+  flex-shrink: 0;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: var(--accent-dim);
+  border: 1px solid rgba(0,229,255,0.18);
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.25s;
+}
+.faq-item.open .faq-chevron { transform: rotate(180deg); }
+.faq-chevron svg { width: 10px; height: 10px; stroke: var(--accent); fill: none; stroke-width: 2.5; }
+
+.faq-answer {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.3s ease;
+}
+.faq-item.open .faq-answer { max-height: 300px; }
+
+.faq-answer-inner {
+  padding: 0 24px 20px;
+  font-size: 0.9rem;
+  color: var(--text-mid);
+  line-height: 1.7;
+}
+
+/* ─────────────────────────────────────────────
+   CTA SECTION
+───────────────────────────────────────────── */
+.cta-section {
+  text-align: center;
+  padding: 120px clamp(20px,5vw,80px);
+  position: relative;
+  overflow: hidden;
+}
+.cta-section::before {
+  content: '';
+  position: absolute;
+  width: 700px; height: 700px;
+  left: 50%; bottom: -200px;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, rgba(0,229,255,0.07) 0%, transparent 65%);
+  pointer-events: none;
+}
+.cta-section .section-title { max-width: 600px; margin: 0 auto 16px; }
+.cta-section .section-sub { margin: 0 auto 44px; text-align: center; }
+
+.cta-buttons {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: 40px;
+}
+
+.cta-note {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  letter-spacing: 0.02em;
+}
+.cta-note a { color: var(--accent); text-decoration: none; }
+.cta-note a:hover { text-decoration: underline; }
+
+/* ─────────────────────────────────────────────
+   FOOTER
+───────────────────────────────────────────── */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 48px clamp(20px,5vw,80px) 40px;
+}
+.footer-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1.4fr repeat(3, 1fr);
+  gap: 40px;
+}
+@media (max-width: 768px) {
+  .footer-inner { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 480px) {
+  .footer-inner { grid-template-columns: 1fr; }
+}
+
+.footer-brand p {
+  font-size: 0.875rem;
+  color: var(--text-dim);
+  line-height: 1.65;
+  margin-top: 12px;
+  max-width: 260px;
+}
+
+.footer-logo {
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: var(--text);
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+.footer-logo span { color: var(--accent); }
+
+.footer-col h4 {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 16px;
+}
+
+.footer-col ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.footer-col a {
+  font-size: 0.875rem;
+  color: var(--text-mid);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.footer-col a:hover { color: var(--text); }
+
+.footer-bottom {
+  max-width: 1280px;
+  margin: 40px auto 0;
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.footer-copy {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+.footer-links-inline {
+  display: flex;
+  gap: 24px;
+}
+.footer-links-inline a {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.footer-links-inline a:hover { color: var(--text-mid); }
+
+/* ─────────────────────────────────────────────
+   SCROLL ANIMATIONS
+───────────────────────────────────────────── */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 0.65s ease, transform 0.65s ease;
+}
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+.reveal-delay-1 { transition-delay: 0.08s; }
+.reveal-delay-2 { transition-delay: 0.16s; }
+.reveal-delay-3 { transition-delay: 0.24s; }
+.reveal-delay-4 { transition-delay: 0.32s; }
+.reveal-delay-5 { transition-delay: 0.40s; }
+
+/* ─────────────────────────────────────────────
+   UTILITY
+───────────────────────────────────────────── */
+.text-center { text-align: center; }
+.mx-auto { margin-left: auto; margin-right: auto; }
+
+</style>
+</head>
+<body>
+
+<!-- Background -->
+<div class="aurora" aria-hidden="true"></div>
+<div class="food-floaties" id="foodFloaties" aria-hidden="true"></div>
+
+<!-- ══ NAV ══ -->
+<nav>
+  <a href="#" class="nav-logo">dish<span>.</span></a>
+  <ul class="nav-links">
+    <li><a href="#features">Features</a></li>
+    <li><a href="#how-it-works">How it works</a></li>
+    <li><a href="#pricing">Pricing</a></li>
+    <li><a href="#faq">FAQ</a></li>
+  </ul>
+  <div class="nav-right">
+    <a href="#" class="btn-nav btn-nav-ghost">Sign in</a>
+    <a href="#download" class="btn-nav btn-nav-primary">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="flex-shrink:0"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.7 9.05 7.4c1.37.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.39-1.32 2.76-2.53 3.99zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
+      Get the app
+    </a>
+    <div class="hamburger" onclick="toggleMenu()" aria-label="Menu">
+      <span></span><span></span><span></span>
+    </div>
+  </div>
+</nav>
+
+<!-- ══ HERO ══ -->
+<section class="hero">
+  <div class="hero-text">
+    <div class="hero-badge reveal">
+      <div class="hero-badge-dot"></div>
+      Now in Private Beta
+    </div>
+    <h1 class="reveal reveal-delay-1">See every dish<br><em>before you order.</em></h1>
+    <p class="hero-sub reveal reveal-delay-2">
+      Point your camera at any restaurant menu. Dish reads it with AI and generates a photo of every single dish — in under 5 seconds.
+    </p>
+    <div class="hero-actions reveal reveal-delay-3">
+      <a href="#download" class="btn-primary">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.7 9.05 7.4c1.37.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.39-1.32 2.76-2.53 3.99zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
+        Download Free
+      </a>
+      <a href="#how-it-works" class="btn-secondary">
+        How it works
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M7 17L17 7M17 7H7M17 7v10"/></svg>
+      </a>
+    </div>
+  </div>
+
+  <div class="hero-visual reveal reveal-delay-2">
+    <div class="phone-stack">
+      <div class="phone-frame phone-left">
+        <img src="./screenshots/profile.png" alt="Taste profile" loading="lazy">
+      </div>
+      <div class="phone-frame phone-center">
+        <img src="./screenshots/launch.png" alt="Launch screen" loading="eager">
+      </div>
+      <div class="phone-frame phone-right">
+        <img src="./screenshots/detail.png" alt="Dish detail" loading="lazy">
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ STATS ══ -->
+<div class="stats-bar">
+  <div class="stats-inner">
+    <div class="stat reveal">
+      <div class="stat-num">&lt;5s</div>
+      <div class="stat-label">Menu scan time</div>
+    </div>
+    <div class="stat reveal reveal-delay-1">
+      <div class="stat-num">5</div>
+      <div class="stat-label">Dishes per scan</div>
+    </div>
+    <div class="stat reveal reveal-delay-2">
+      <div class="stat-num">$0</div>
+      <div class="stat-label">To get started</div>
+    </div>
+    <div class="stat reveal reveal-delay-3">
+      <div class="stat-num">100%</div>
+      <div class="stat-label">On-device privacy</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ FEATURES ══ -->
+<div class="section" id="features">
+  <p class="section-eyebrow reveal">Features</p>
+  <h2 class="section-title reveal reveal-delay-1">Everything you need<br>to eat <em>confidently.</em></h2>
+  <p class="section-sub reveal reveal-delay-2">Built for diners who want more than a text description before committing to a $30 entrée.</p>
+
+  <div class="features-grid">
+    <div class="feature-card reveal">
+      <div class="feature-icon">📸</div>
+      <h3>Instant Menu Scan</h3>
+      <p>Photograph any menu — printed, chalkboard, even a blurry photo. AI reads every dish in seconds.</p>
+    </div>
+    <div class="feature-card reveal reveal-delay-1">
+      <div class="feature-icon">🖼️</div>
+      <h3>AI Dish Photos</h3>
+      <p>Each dish gets an AI-generated photo rendered on the fly. See exactly what you're ordering before the waiter returns.</p>
+    </div>
+    <div class="feature-card reveal reveal-delay-2">
+      <div class="feature-icon">🎯</div>
+      <h3>Taste Profile</h3>
+      <p>Set your dietary preferences, allergens, spice tolerance, and favorite ingredients. Dishes are scored against your palate.</p>
+    </div>
+    <div class="feature-card reveal reveal-delay-3">
+      <div class="feature-icon">⚡</div>
+      <h3>Personal Rankings</h3>
+      <p>AI re-scores every dish against your profile and surfaces the best matches — highlighted at the top of your grid.</p>
+    </div>
+    <div class="feature-card reveal reveal-delay-4">
+      <div class="feature-icon">📋</div>
+      <h3>Scan History</h3>
+      <p>Every past scan is saved locally with the menu thumbnail and all dish previews. Revisit favorites before heading back.</p>
+    </div>
+    <div class="feature-card reveal reveal-delay-5">
+      <div class="feature-icon">🔒</div>
+      <h3>Zero Data Collection</h3>
+      <p>No account required. No server receives your photos. Everything runs on-device and through free public APIs.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SCREENSHOTS ══ -->
+<div class="showcase-section">
+  <div class="showcase-inner">
+    <p class="section-eyebrow text-center mx-auto reveal">The App</p>
+    <h2 class="section-title text-center mx-auto reveal reveal-delay-1">Built for the table,<br>not the lab.</h2>
+  </div>
+
+  <div class="screenshots-scroll">
+      <div class="screenshot-item reveal">
+        <div class="screenshot-frame">
+          <img src="./screenshots/launch.png" alt="Launch screen" loading="lazy">
+        </div>
+        <p class="screenshot-label">Launch</p>
+      </div>
+      <!-- Animated scan screen -->
+      <div class="screenshot-item reveal reveal-delay-1">
+        <div class="screenshot-frame mock-animated-frame">
+          <div class="mock-screen-wrap">
+            <div class="mock-screen mock-aurora">
+              <div class="mock-scan-header">
+                <div class="mock-scan-back">←</div>
+                <span class="mock-scan-title">Scan Menu</span>
+                <div class="mock-scan-flash">⚡</div>
+              </div>
+              <div class="mock-camera-feed">
+                <div class="mock-cam-blob mock-cam-blob-1"></div>
+                <div class="mock-cam-blob mock-cam-blob-2"></div>
+                <div class="mock-cam-blob mock-cam-blob-3"></div>
+                <div class="mock-viewfinder">
+                  <div class="mock-vf-interior"></div>
+                  <div class="mock-vf-corner mock-vf-tl"></div>
+                  <div class="mock-vf-corner mock-vf-tr"></div>
+                  <div class="mock-vf-corner mock-vf-bl"></div>
+                  <div class="mock-vf-corner mock-vf-br"></div>
+                  <div class="mock-scan-line"></div>
+                </div>
+                <div class="mock-scan-hint">Point at the menu</div>
+              </div>
+              <div class="mock-scan-bottom">
+                <div class="mock-scan-side-btn">🖼</div>
+                <div class="mock-capture-btn"><div class="mock-capture-inner"></div></div>
+                <div class="mock-scan-side-btn">↺</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="screenshot-label">Scan</p>
+      </div>
+
+      <!-- Animated loading screen -->
+      <div class="screenshot-item reveal reveal-delay-2">
+        <div class="screenshot-frame mock-animated-frame">
+          <div class="mock-screen-wrap">
+            <div class="mock-screen mock-aurora mock-loading-screen">
+              <div class="mock-loading-rings">
+                <div class="mock-ring-outer"></div>
+                <div class="mock-ring-inner"></div>
+                <div class="mock-ring-dot"></div>
+              </div>
+              <span class="mock-loading-label">Analyzing menu</span>
+              <span class="mock-loading-sub">Reading dish names...</span>
+            </div>
+          </div>
+        </div>
+        <p class="screenshot-label">Analyzing</p>
+      </div>
+      <div class="screenshot-item reveal reveal-delay-3">
+        <div class="screenshot-frame">
+          <img src="./screenshots/detail.png" alt="Dish detail" loading="lazy">
+        </div>
+        <p class="screenshot-label">Dish Detail</p>
+      </div>
+      <div class="screenshot-item reveal reveal-delay-4">
+        <div class="screenshot-frame">
+          <img src="./screenshots/profile.png" alt="Taste profile" loading="lazy">
+        </div>
+        <p class="screenshot-label">Taste Profile</p>
+      </div>
+    </div>
+</div>
+
+<!-- ══ HOW IT WORKS ══ -->
+<div class="how-section" id="how-it-works">
+  <div class="section">
+    <p class="section-eyebrow text-center mx-auto reveal">How it works</p>
+    <h2 class="section-title text-center mx-auto reveal reveal-delay-1">Three taps.<br>A visual <em>menu.</em></h2>
+
+    <div class="steps-row">
+      <div class="step-item reveal">
+        <div class="step-number">01</div>
+        <div class="step-icon-wrap">📷</div>
+        <h3>Photograph the menu</h3>
+        <p>Open your camera or pick from your photo library. Dish accepts any menu — printed, handwritten, or on a screen.</p>
+      </div>
+      <div class="step-item reveal reveal-delay-2">
+        <div class="step-number">02</div>
+        <div class="step-icon-wrap">✨</div>
+        <h3>AI reads every dish</h3>
+        <p>AI scans the text in under 5 seconds, extracting each dish name and description. No manual input needed.</p>
+      </div>
+      <div class="step-item reveal reveal-delay-4">
+        <div class="step-number">03</div>
+        <div class="step-icon-wrap">🎨</div>
+        <h3>Photos stream in live</h3>
+        <p>Pollinations.ai generates a beautiful food photo per dish — fading in one at a time. Tap any card for the full detail view.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PRICING ══ -->
+<div class="section" id="pricing">
+  <p class="section-eyebrow text-center mx-auto reveal">Pricing</p>
+  <h2 class="section-title text-center mx-auto reveal reveal-delay-1">Start free.<br>Upgrade when <em>you're hooked.</em></h2>
+  <p class="section-sub text-center mx-auto reveal reveal-delay-2">Every plan includes real AI-generated dish photos. No ads. No tracking.</p>
+
+  <div class="pricing-grid">
+
+    <!-- FREE -->
+    <div class="pricing-card reveal">
+      <p class="pricing-tier">Free</p>
+      <div class="pricing-price"><sup>$</sup>0<sub>/mo</sub></div>
+      <p class="pricing-desc">Perfect for the occasional diner who wants to see what they're ordering.</p>
+      <div class="pricing-divider"></div>
+      <ul class="pricing-features">
+        <li>
+          <span class="check"><svg viewBox="0 0 10 8"><polyline points="1,4 4,7 9,1" stroke="#30D158" stroke-width="1.5"/></svg></span>
+          10 menu scans per month
+        </li>
+        <li>
+          <span class="check"><svg viewBox="0 0 10 8"><polyline points="1,4 4,7 9,1" stroke="#30D158" stroke-width="1.5"/></svg></span>
+          Up to 5 dishes per scan
+        </li>
+        <li>
+          <span class="check"><svg viewBox="0 0 10 8"><polyline points="1,4 4,7 9,1" stroke="#30D158" stroke-width="1.5"/></svg></span>
+          AI dish photo generation
+        </li>
+        <li>
+          <span class="check"><svg viewBox="0 0 10 8"><polyline points="1,4 4,7 9,1" stroke="#30D158" stroke-width="1.5"/></svg></span>
+          Scan history (last 5)
+        </li>
+        <li>
+          <span class="check"><svg viewBox="0 0 10 8"><polyline points="1,4 4,7 9,1" stroke="#30D158" stroke-width="1.5"/></svg></span>
+          No account required
+        </li>
+      </ul>
+      <a href="#download" class="pricing-cta pricing-cta-ghost">Download Free</a>
+    </div>
+
+    <!-- FOODIE — popular -->
+    <div class="pricing-card popular reveal reveal-delay-2">
+      <div class="pricing-badge">Most Popular</div>
+      <p class="pricing-tier">Foodie</p>
+      <div class="pricing-price"><sup>$</sup>4.99<sub>/mo</sub></div>
+      <p class="pricing-desc">For the food-obsessed. Unlimited scans, your taste profile, and full history.</p>
+      <div class="pricing-divider"></div>
+      <ul class="pricing-features">
+        <li>
+          <span class="check"><svg viewBox="0 0 10 8"><polyline points="1,4 4,7 9,1" stroke="#30D158" stroke-width="1.5"/></svg></span>
+          <strong style="color:var(--text)">Unlimited</strong>&nbsp;menu scans
+        </li>
+        <li>
+          <span class="check"><svg viewBox="0 0 10 8"><polyline points="1,4 4,7 9,1" stroke="#30D158" stroke-width="1.5"/></svg></span>
+          Up to 10 dishes per scan
+        </li>
+        <li>
+          <span class="check"><svg viewBox="0 0 10 8"><polyline points="1,4 4,7 9,1" stroke="#30D158" stroke-width="1.5"/></svg></span>
+          Taste profile + personal rankings
+        </li>
+        <li>
+          <span class="check"><svg viewBox="0 0 10 8"><polyline points="1,4 4,7 9,1" stroke="#30D158" stroke-width="1.5"/></svg></span>
+          Allergen alerts on every dish
+        </li>
+        <li>
+          <span class="check"><svg viewBox="0 0 10 8"><polyline points="1,4 4,7 9,1" stroke="#30D158" stroke-width="1.5"/></svg></span>
+          Full scan history
+        </li>
+        <li>
+          <span class="check"><svg viewBox="0 0 10 8"><polyline points="1,4 4,7 9,1" stroke="#30D158" stroke-width="1.5"/></svg></span>
+          Priority AI image quality
+        </li>
+      </ul>
+      <a href="#download" class="pricing-cta pricing-cta-filled">Start Free Trial</a>
+    </div>
+
+    <!-- PRO -->
+    <div class="pricing-card reveal reveal-delay-4">
+      <p class="pricing-tier">Pro</p>
+      <div class="pricing-price"><sup>$</sup>9.99<sub>/mo</sub></div>
+      <p class="pricing-desc">For serious food explorers and restaurant bloggers who need the full picture.</p>
+      <div class="pricing-divider"></div>
+      <ul class="pricing-features">
+        <li>
+          <span class="check"><svg viewBox="0 0 10 8"><polyline points="1,4 4,7 9,1" stroke="#30D158" stroke-width="1.5"/></svg></span>
+          Everything in Foodie
+        </li>
+        <li>
+          <span class="check"><svg viewBox="0 0 10 8"><polyline points="1,4 4,7 9,1" stroke="#30D158" stroke-width="1.5"/></svg></span>
+          Share scans with friends
+        </li>
+        <li>
+          <span class="check"><svg viewBox="0 0 10 8"><polyline points="1,4 4,7 9,1" stroke="#30D158" stroke-width="1.5"/></svg></span>
+          Export dish cards as images
+        </li>
+        <li>
+          <span class="check"><svg viewBox="0 0 10 8"><polyline points="1,4 4,7 9,1" stroke="#30D158" stroke-width="1.5"/></svg></span>
+          Nutrition estimates per dish
+        </li>
+        <li>
+          <span class="check"><svg viewBox="0 0 10 8"><polyline points="1,4 4,7 9,1" stroke="#30D158" stroke-width="1.5"/></svg></span>
+          Early access to new features
+        </li>
+        <li>
+          <span class="check"><svg viewBox="0 0 10 8"><polyline points="1,4 4,7 9,1" stroke="#30D158" stroke-width="1.5"/></svg></span>
+          Priority support
+        </li>
+      </ul>
+      <a href="#download" class="pricing-cta pricing-cta-ghost">Get Pro</a>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ TESTIMONIALS ══ -->
+<div class="section">
+  <p class="section-eyebrow text-center mx-auto reveal">Beta Feedback</p>
+  <h2 class="section-title text-center mx-auto reveal reveal-delay-1">Diners love it.</h2>
+
+  <div class="testimonials-grid">
+    <div class="testimonial-card reveal">
+      <div class="testimonial-stars">
+        <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      </div>
+      <p class="testimonial-text">"I ordered the wrong thing at a new restaurant for the last time. Dish showed me exactly what the Wagyu tartare looked like before I committed. Absolutely wild that this is free."</p>
+      <div class="testimonial-author">
+        <div class="testimonial-avatar">🍽️</div>
+        <div>
+          <div class="testimonial-name">Marco T.</div>
+          <div class="testimonial-meta">Food blogger · Milano</div>
+        </div>
+      </div>
+    </div>
+    <div class="testimonial-card reveal reveal-delay-2">
+      <div class="testimonial-stars">
+        <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      </div>
+      <p class="testimonial-text">"The allergen detection saved me at a Japanese restaurant last week. I have a sesame allergy — Dish flagged two dishes I would have ordered otherwise. This needs to be on every phone."</p>
+      <div class="testimonial-author">
+        <div class="testimonial-avatar">🌱</div>
+        <div>
+          <div class="testimonial-name">Priya K.</div>
+          <div class="testimonial-meta">Foodie · London</div>
+        </div>
+      </div>
+    </div>
+    <div class="testimonial-card reveal reveal-delay-4">
+      <div class="testimonial-stars">
+        <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      </div>
+      <p class="testimonial-text">"As someone traveling solo in countries where I can't read the menu, this is genuinely life-changing. Scanned a menu in Korean and got beautiful photos of every single dish. Unbelievable."</p>
+      <div class="testimonial-author">
+        <div class="testimonial-avatar">✈️</div>
+        <div>
+          <div class="testimonial-name">James R.</div>
+          <div class="testimonial-meta">Digital nomad · Seoul</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ FAQ ══ -->
+<div class="section" id="faq">
+  <p class="section-eyebrow text-center mx-auto reveal">FAQ</p>
+  <h2 class="section-title text-center mx-auto reveal reveal-delay-1">Questions <em>answered.</em></h2>
+
+  <div class="faq-list">
+
+    <div class="faq-item reveal">
+      <button class="faq-question" onclick="toggleFaq(this)">
+        Does Dish actually work with any menu?
+        <span class="faq-chevron"><svg viewBox="0 0 12 8"><polyline points="1,1 6,7 11,1"/></svg></span>
+      </button>
+      <div class="faq-answer">
+        <div class="faq-answer-inner">Yes — the AI can read printed menus, handwritten specials boards, menus on screens, and even partially blurry photos. The only thing it struggles with is a menu that's entirely in images rather than text (some QR-code menus). Multi-language support is included for free.</div>
+      </div>
+    </div>
+
+    <div class="faq-item reveal reveal-delay-1">
+      <button class="faq-question" onclick="toggleFaq(this)">
+        Are my photos sent to a server?
+        <span class="faq-chevron"><svg viewBox="0 0 12 8"><polyline points="1,1 6,7 11,1"/></svg></span>
+      </button>
+      <div class="faq-answer">
+        <div class="faq-answer-inner">Your photo is compressed on-device and sent directly to the AI API — the same way your browser sends a request to any website. Dish has no backend server. We never see, store, or analyze your photos. Once the API responds, the data stays on your device.</div>
+      </div>
+    </div>
+
+    <div class="faq-item reveal reveal-delay-2">
+      <button class="faq-question" onclick="toggleFaq(this)">
+        How accurate are the AI-generated dish photos?
+        <span class="faq-chevron"><svg viewBox="0 0 12 8"><polyline points="1,1 6,7 11,1"/></svg></span>
+      </button>
+      <div class="faq-answer">
+        <div class="faq-answer-inner">The images are representative, not exact. They show you what a dish looks like in general — the plating style, main ingredients, and color profile. Think of them as a visual approximation rather than a photo of the specific restaurant's version. They're remarkably accurate for most dishes.</div>
+      </div>
+    </div>
+
+    <div class="faq-item reveal reveal-delay-3">
+      <button class="faq-question" onclick="toggleFaq(this)">
+        What is the Taste Profile feature?
+        <span class="faq-chevron"><svg viewBox="0 0 12 8"><polyline points="1,1 6,7 11,1"/></svg></span>
+      </button>
+      <div class="faq-answer">
+        <div class="faq-answer-inner">You set your dietary preferences (vegan, keto, etc.), allergens (nuts, shellfish, etc.), spice level, and ingredients you love or avoid. Dish then sends your profile to the AI which re-ranks every dish based on how well it matches you — surfacing the best options at the top of your grid.</div>
+      </div>
+    </div>
+
+    <div class="faq-item reveal reveal-delay-4">
+      <button class="faq-question" onclick="toggleFaq(this)">
+        Is Dish available on Android?
+        <span class="faq-chevron"><svg viewBox="0 0 12 8"><polyline points="1,1 6,7 11,1"/></svg></span>
+      </button>
+      <div class="faq-answer">
+        <div class="faq-answer-inner">Dish is currently iOS only. Android support is planned for a future release. The app is built with Expo (React Native), so an Android build is technically straightforward — it's a prioritization decision. Join the waitlist and you'll be first to know.</div>
+      </div>
+    </div>
+
+    <div class="faq-item reveal reveal-delay-5">
+      <button class="faq-question" onclick="toggleFaq(this)">
+        Can I cancel my subscription anytime?
+        <span class="faq-chevron"><svg viewBox="0 0 12 8"><polyline points="1,1 6,7 11,1"/></svg></span>
+      </button>
+      <div class="faq-answer">
+        <div class="faq-answer-inner">Yes. All subscriptions are managed through Apple's App Store. You can cancel anytime from your iPhone Settings → Apple ID → Subscriptions. There's no lock-in, no cancellation fee, and your free tier features continue working after you cancel.</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ FINAL CTA ══ -->
+<div class="cta-section" id="download">
+  <p class="section-eyebrow text-center mx-auto reveal">Available on iOS</p>
+  <h2 class="section-title reveal reveal-delay-1">Stop ordering <em>blind.</em></h2>
+  <p class="section-sub reveal reveal-delay-2">Download Dish free and see every dish on any menu before you commit. No account. No ads. Just AI.</p>
+  <div class="cta-buttons reveal reveal-delay-3">
+    <a href="#" class="btn-primary" style="height:58px; padding:0 32px; font-size:1rem;">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.7 9.05 7.4c1.37.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.39-1.32 2.76-2.53 3.99zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
+      Download on the App Store
+    </a>
+    <a href="#" class="btn-secondary" style="height:58px; padding:0 28px; font-size:1rem;">
+      Join Android Waitlist
+    </a>
+  </div>
+  <p class="cta-note reveal reveal-delay-4">Free forever tier available. No credit card. <a href="#pricing">See full pricing</a></p>
+</div>
+
+<!-- ══ FOOTER ══ -->
+<footer>
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <a href="#" class="footer-logo">dish<span style="color:var(--accent)">.</span></a>
+      <p>AI menu scanner for iOS. Scan any restaurant menu and see what you're ordering before you commit.</p>
+    </div>
+    <div class="footer-col">
+      <h4>Product</h4>
+      <ul>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#how-it-works">How it works</a></li>
+        <li><a href="#pricing">Pricing</a></li>
+        <li><a href="#download">Download</a></li>
+        <li><a href="#">Changelog</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h4>Developers</h4>
+      <ul>
+        <li><a href="#">GitHub</a></li>
+        <li><a href="#">Open Source</a></li>
+        <li><a href="#">API (coming soon)</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h4>Legal</h4>
+      <ul>
+        <li><a href="#">Privacy Policy</a></li>
+        <li><a href="#">Terms of Service</a></li>
+        <li><a href="#">Contact</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <p class="footer-copy">© 2026 Dish. Built with AI &amp; Pollinations.ai</p>
+    <div class="footer-links-inline">
+      <a href="#">Privacy</a>
+      <a href="#">Terms</a>
+      <a href="#">GitHub</a>
+    </div>
+  </div>
+</footer>
+
+<div class="cursor-fork" id="cursorFork">🍴</div>
+
+<script>
+// ── Intersection Observer for scroll animations
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+// ── FAQ accordion
+function toggleFaq(btn) {
+  const item = btn.closest('.faq-item');
+  const isOpen = item.classList.contains('open');
+  document.querySelectorAll('.faq-item.open').forEach(el => el.classList.remove('open'));
+  if (!isOpen) item.classList.add('open');
+}
+
+// ── Mobile nav
+function toggleMenu() {
+  const links = document.querySelector('.nav-links');
+  if (!links) return;
+  const isOpen = links.style.display === 'flex';
+  if (isOpen) {
+    links.style.display = 'none';
+  } else {
+    Object.assign(links.style, {
+      display: 'flex',
+      flexDirection: 'column',
+      position: 'fixed',
+      top: 'var(--nav-h)',
+      left: 0, right: 0, bottom: 0,
+      background: 'rgba(5,13,20,0.98)',
+      backdropFilter: 'blur(20px)',
+      padding: '40px 32px',
+      gap: '32px',
+      zIndex: 99,
+    });
+    links.querySelectorAll('a').forEach(a => {
+      a.style.fontSize = '1.4rem';
+      a.style.fontWeight = '600';
+    });
+  }
+}
+
+// Close mobile menu on link click
+document.querySelectorAll('.nav-links a').forEach(a => {
+  a.addEventListener('click', () => {
+    const links = document.querySelector('.nav-links');
+    if (links) links.style.display = 'none';
+  });
+});
+
+// Close on outside click
+document.addEventListener('click', e => {
+  const links = document.querySelector('.nav-links');
+  const ham = document.querySelector('.hamburger');
+  if (links && links.style.display === 'flex' && !links.contains(e.target) && !ham.contains(e.target)) {
+    links.style.display = 'none';
+  }
+});
+
+// ── Floating food emojis ──
+const FOODS = ['🍕','🍔','🌮','🍜','🍣','🍩','🥗','🍗','🥩','🍱','🥘','🫕','🍟','🧆','🥟','🍦'];
+const floaties = document.getElementById('foodFloaties');
+FOODS.forEach((emoji, i) => {
+  const el = document.createElement('div');
+  el.className = 'food-floatie';
+  el.textContent = emoji;
+  const left    = 3 + (i / FOODS.length) * 94;
+  const dur     = 12 + Math.random() * 14;
+  const delay   = -(Math.random() * dur);
+  el.style.cssText = `left:${left}%;animation-duration:${dur}s;animation-delay:${delay}s;font-size:${1.2 + Math.random()}rem;`;
+  floaties.appendChild(el);
+});
+
+// ── Fork cursor replacement (desktop only) ──
+const fork = document.getElementById('cursorFork');
+let forkVisible = false;
+document.addEventListener('mousemove', e => {
+  fork.style.left = e.clientX + 'px';
+  fork.style.top  = e.clientY + 'px';
+  if (!forkVisible) { fork.style.opacity = '1'; forkVisible = true; }
+}, { passive: true });
+document.addEventListener('mouseleave', () => { fork.style.opacity = '0'; forkVisible = false; });
+
+// ── Stat number pop on scroll into view ──
+const statObs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.remove('pop');
+      void e.target.offsetWidth;
+      e.target.classList.add('pop');
+      statObs.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.8 });
+document.querySelectorAll('.stat-num').forEach(el => statObs.observe(el));
+
+// ── Logo easter egg: click 5× → food explosion ──
+let logoClicks = 0, logoTimer;
+const navLogo = document.querySelector('.nav-logo');
+if (navLogo) {
+  navLogo.addEventListener('click', e => {
+    e.preventDefault();
+    logoClicks++;
+    clearTimeout(logoTimer);
+    logoTimer = setTimeout(() => { logoClicks = 0; }, 1800);
+    if (logoClicks >= 5) {
+      logoClicks = 0;
+      const rect = navLogo.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const burst = ['🍕','🍔','🌮','🍜','🍣','🍩','🍗','🥗','🎉','⭐'];
+      burst.forEach(emoji => {
+        const piece = document.createElement('div');
+        piece.className = 'emoji-burst-piece';
+        piece.textContent = emoji;
+        const angle = Math.random() * 360;
+        const dist  = 80 + Math.random() * 180;
+        const dx = Math.cos(angle * Math.PI / 180) * dist;
+        const dy = Math.sin(angle * Math.PI / 180) * dist;
+        piece.style.cssText = `left:${cx}px;top:${cy}px;--dx:${dx}px;--dy:${dy}px;--dr:${Math.random()*720-360}deg;`;
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 1250);
+      });
+    }
+  });
+}
+</script>
+</body>
+</html>
